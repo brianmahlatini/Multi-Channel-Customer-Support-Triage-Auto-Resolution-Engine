@@ -1,0 +1,8 @@
+{
+  "meta": {
+    "name": "Multi-Channel Customer Support Triage + Auto-Resolution Engine",
+    "author": "Brian Mahlatini",
+    "n8n_workflow_id": "OcLc9xImCllyPOTM",
+    "note": "All endpoints are mocks under api.northstar-support.mock. No credentials bound."
+  }
+}
