@@ -1,8 +1,2001 @@
 {
+  "name": "Multi-Channel Customer Support Triage + Auto-Resolution Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "northstar/support/intake",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*",
+          "ignoreBots": true
+        }
+      },
+      "id": "44148f92-f0b8-4df8-9cce-cf9e46a0daad",
+      "name": "Support Intake Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        272
+      ],
+      "webhookId": "df8994bd-323c-4245-86bb-f1f28b830181"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "n1",
+              "name": "messageId",
+              "type": "string",
+              "value": "={{ $json.body?.message_id ?? $json.message_id ?? (\"MSG-\" + $now.toMillis()) }}"
+            },
+            {
+              "id": "n2",
+              "name": "customerId",
+              "type": "string",
+              "value": "={{ $json.body?.customer_id ?? $json.customer_id ?? \"\" }}"
+            },
+            {
+              "id": "n3",
+              "name": "channel",
+              "type": "string",
+              "value": "={{ ($json.body?.channel ?? $json.channel ?? $json.headers?.[\"x-channel\"] ?? \"email\").toLowerCase() }}"
+            },
+            {
+              "id": "n4",
+              "name": "subject",
+              "type": "string",
+              "value": "={{ $json.body?.subject ?? $json.subject ?? \"(no subject)\" }}"
+            },
+            {
+              "id": "n5",
+              "name": "bodyText",
+              "type": "string",
+              "value": "={{ $json.body?.body ?? $json.body_text ?? \"\" }}"
+            },
+            {
+              "id": "n6",
+              "name": "accountTier",
+              "type": "string",
+              "value": "={{ ($json.body?.account_tier ?? $json.account_tier ?? \"standard\").toLowerCase() }}"
+            },
+            {
+              "id": "n7",
+              "name": "idempotencyKey",
+              "type": "string",
+              "value": "={{ $json.headers?.[\"idempotency-key\"] ?? $json.body?.message_id ?? $json.message_id ?? $execution.id }}"
+            },
+            {
+              "id": "n8",
+              "name": "submittedAt",
+              "type": "string",
+              "value": "={{ $json.body?.submitted_at ?? $json.submitted_at ?? $now.toISO() }}"
+            },
+            {
+              "id": "n9",
+              "name": "receivedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7e069947-45db-4ce7-bbc5-3b773b688542",
+      "name": "Normalise Message Envelope",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "id": "5929ea0c-9c4a-4eeb-b2d3-672c14310e51",
+      "name": "Email Poll Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.northstar-support.mock/v1/mailbox/messages",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "unprocessed"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            },
+            {
+              "name": "sort",
+              "value": "received_asc"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "bf9e2ecc-1eb7-43e9-bc61-d33b6bebab81",
+      "name": "Fetch Unprocessed Emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        240,
+        528
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "notes": "Polls support mailbox for unprocessed emails. Max 20 per sweep."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1",
+              "name": "messageId",
+              "type": "string",
+              "value": "={{ $json.message_id ?? (\"MSG-\" + $now.toMillis()) }}"
+            },
+            {
+              "id": "e2",
+              "name": "customerId",
+              "type": "string",
+              "value": "={{ $json.customer_id ?? \"\" }}"
+            },
+            {
+              "id": "e3",
+              "name": "channel",
+              "type": "string",
+              "value": "email"
+            },
+            {
+              "id": "e4",
+              "name": "subject",
+              "type": "string",
+              "value": "={{ $json.subject ?? \"(no subject)\" }}"
+            },
+            {
+              "id": "e5",
+              "name": "bodyText",
+              "type": "string",
+              "value": "={{ $json.body_text ?? $json.body ?? \"\" }}"
+            },
+            {
+              "id": "e6",
+              "name": "accountTier",
+              "type": "string",
+              "value": "={{ ($json.account_tier ?? \"standard\").toLowerCase() }}"
+            },
+            {
+              "id": "e7",
+              "name": "idempotencyKey",
+              "type": "string",
+              "value": "={{ $json.message_id ?? $execution.id }}"
+            },
+            {
+              "id": "e8",
+              "name": "submittedAt",
+              "type": "string",
+              "value": "={{ $json.submitted_at ?? $now.toISO() }}"
+            },
+            {
+              "id": "e9",
+              "name": "receivedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dcc54aca-60f4-4867-91ef-c861dcff2dd3",
+      "name": "Shape Email Message",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "7fac8bbd-8970-481b-a32b-8a61c7e7eeab",
+      "name": "Email Batch Loop",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        464,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.northstar-support.mock/v1/idempotency/{{ $json.idempotencyKey }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-message-id",
+              "value": "={{ $json.messageId }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "3312bd89-a5b2-465e-a817-1699702e9bb7",
+      "name": "Check Message Idempotency",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        912,
+        352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "notes": "Prevents double-processing from webhook retry or email poll overlap."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "i1",
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 200
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "42b23456-94ef-40d6-836a-dfd1e3859d51",
+      "name": "Already Processed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1120,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"duplicate\", message_id: $(\"Normalise Message Envelope\").item.json.messageId }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "79b7bbac-8be9-4ff7-9f0a-2df36181adef",
+      "name": "Respond Duplicate ACK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1120,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/nlp/language-detect",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.subject + \" \" + $json.bodyText }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 5000
+        }
+      },
+      "id": "0246ef1b-5cd0-4939-b404-499a60db1378",
+      "name": "Detect Language",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1392,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "notes": "Fast language detection. Non-English messages are flagged for human review."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "lk",
+              "name": "messageId",
+              "type": "string",
+              "value": "={{ $(\"Normalise Message Envelope\").item.json.messageId }}"
+            },
+            {
+              "id": "lv",
+              "name": "languageResult",
+              "type": "object",
+              "value": "={{ $json }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "229d7e00-a145-4fa7-9385-161a95bbea4a",
+      "name": "Shape Language",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1600,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combineBySql",
+        "numberInputs": 3,
+        "query": "SELECT input1.messageId, input1.languageResult, input2.sentimentResult, input3.customerContext FROM input1 CROSS JOIN input2 CROSS JOIN input3",
+        "options": {}
+      },
+      "id": "b7a15fd8-4943-4ac7-8df5-9cf1179317c5",
+      "name": "Merge Signals",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1840,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/nlp/sentiment",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.bodyText, subject: $json.subject }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 6000
+        }
+      },
+      "id": "de07cd86-de1d-4d47-b34f-0dac9c4dbdff",
+      "name": "Score Sentiment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1392,
+        384
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "notes": "Sentiment and urgency scoring. High distress escalates SLA clock."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sk",
+              "name": "messageId",
+              "type": "string",
+              "value": "={{ $(\"Normalise Message Envelope\").item.json.messageId }}"
+            },
+            {
+              "id": "sv",
+              "name": "sentimentResult",
+              "type": "object",
+              "value": "={{ $json }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3d6f140c-b0be-4a1d-bab8-ca08dbd44739",
+      "name": "Shape Sentiment",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1600,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.northstar-support.mock/v1/customers/{{ $json.customerId }}/context",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "include",
+              "value": "tier,open_tickets,churn_risk,recent_interactions"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "id": "e819e1c9-a908-4931-bce4-ec4e4d6a61e4",
+      "name": "Enrich: Customer Context",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1392,
+        608
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1200,
+      "onError": "continueRegularOutput",
+      "notes": "Account tier, open tickets, recent interactions, churn risk score."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ck",
+              "name": "messageId",
+              "type": "string",
+              "value": "={{ $(\"Normalise Message Envelope\").item.json.messageId }}"
+            },
+            {
+              "id": "cv",
+              "name": "customerContext",
+              "type": "object",
+              "value": "={{ $json }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "52e1adab-0c09-4d57-a0b4-67ceb5cca721",
+      "name": "Shape Customer Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1600,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "var msg = $(\"Normalise Message Envelope\").first().json;\nvar ctx = $input.first().json;\nvar lang = ctx.languageResult || {};\nvar sent = ctx.sentimentResult || {};\nvar cust = ctx.customerContext || {};\nvar haystack = (String(msg.subject) + \" \" + String(msg.bodyText)).toLowerCase();\nvar LEXICON = {\n  BILLING: [\"charge\", \"invoice\", \"refund\", \"payment\", \"overcharged\", \"billing\", \"subscription\", \"cancel\"],\n  AUTH: [\"password\", \"login\", \"cannot access\", \"locked out\", \"credentials\", \"two factor\", \"2fa\", \"sign in\"],\n  OUTAGE: [\"down\", \"not working\", \"outage\", \"unavailable\", \"error 503\", \"error 502\", \"service\"],\n  FEATURE: [\"how do i\", \"how to\", \"documentation\", \"guide\", \"tutorial\", \"feature\", \"where is\"],\n  COMPLAINT: [\"unacceptable\", \"terrible\", \"awful\", \"cancel my account\", \"legal\", \"refund me\"]\n};\nvar scores = {};\nvar bestIntent = \"GENERAL\";\nvar bestHits = 0;\nvar totalHits = 0;\nfor (var intent of Object.keys(LEXICON)) {\n  var hits = LEXICON[intent].filter(function(t){ return haystack.indexOf(t) !== -1; }).length;\n  scores[intent] = hits; totalHits += hits;\n  if (hits > bestHits) { bestHits = hits; bestIntent = intent; }\n}\nvar isNonEnglish = lang.is_english === false;\nvar escalationRisk = Number(sent.escalation_risk || 0);\nvar churnRisk = Number(cust.churn_risk || 0);\nvar distress = Number(sent.distress_score || 0);\nvar separation = totalHits === 0 ? 0 : bestHits / totalHits;\nvar deterministicConfidence = totalHits === 0 ? 0.2 : Math.min(0.95, 0.45 + (separation * 0.45));\nvar needsLlm = !isNonEnglish && deterministicConfidence < 0.75;\nvar escalationFlag = escalationRisk > 0.6 || churnRisk > 0.5 || distress > 0.65;\nreturn [{ json: {\n  messageId: msg.messageId, customerId: msg.customerId, channel: msg.channel,\n  subject: msg.subject, bodyText: msg.bodyText, accountTier: msg.accountTier,\n  idempotencyKey: msg.idempotencyKey, submittedAt: msg.submittedAt,\n  language: lang.language || \"en\", isNonEnglish: isNonEnglish,\n  sentiment: sent.sentiment || \"neutral\", urgency: sent.urgency || \"normal\",\n  escalationRisk: escalationRisk, distressScore: distress, churnRisk: churnRisk,\n  customerContext: cust, intentScores: scores, topIntent: bestIntent,\n  deterministicConfidence: Number(deterministicConfidence.toFixed(3)),\n  needsLlmClassification: needsLlm, escalationFlag: escalationFlag,\n  prescoredAt: new Date().toISOString()\n} }];"
+      },
+      "id": "51390bb7-e97f-4072-92ab-bd92a04dd64c",
+      "name": "Intent Prescorer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        384
+      ],
+      "notes": "Deterministic lexicon classification before inference. Clear intent signals skip the model. Non-English routes to human."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "l1",
+              "leftValue": "={{ $json.needsLlmClassification }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "aca1f146-b4dc-4b9e-8702-e0ed3181ce9e",
+      "name": "Needs LLM Classification?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2304,
+        384
+      ],
+      "notes": "Inference cost gate. Clear intent signals skip the model."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/inference/agents/intent-classifier/invoke",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-message-id",
+              "value": "={{ $json.messageId }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ agent: \"intent_classifier\", temperature: 0, response_contract: { intent: \"BILLING|AUTH|OUTAGE|FEATURE|COMPLAINT|GENERAL\", confidence: \"0..1\", sub_intent: \"string\", tone: \"calm|frustrated|hostile|distressed\", auto_resolvable: \"boolean\", kb_query: \"string|null\", reasoning: \"string\" }, input: { subject: $json.subject, body: $json.bodyText, channel: $json.channel, sentiment: $json.sentiment, prior_intent: $json.topIntent } }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "id": "f452f36e-7587-4ef5-b190-75b907827499",
+      "name": "LLM: Intent + Tone Classifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2544,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "notes": "Specialist classifier for ambiguous messages. Temperature 0, strict JSON contract, mandatory reasoning."
+    },
+    {
+      "parameters": {
+        "jsCode": "var prior = $(\"Intent Prescorer\").first().json;\nvar llm = $input.first().json;\nreturn [{ json: Object.assign({}, prior, {\n  topIntent: llm.intent || prior.topIntent,\n  llmConfidence: Number(llm.confidence || 0),\n  subIntent: llm.sub_intent || null,\n  tone: llm.tone || prior.sentiment,\n  autoResolvable: llm.auto_resolvable === true,\n  kbQuery: llm.kb_query || null,\n  llmReasoning: llm.reasoning || \"\",\n  decisionPath: \"llm_classifier\"\n}) }];"
+      },
+      "id": "08968dda-b76c-45a4-b288-26a30d503b46",
+      "name": "Shape LLM Intent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2768,
+        208
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "16fe01bc-d777-4644-b03e-e3323c840147",
+      "name": "Merge Intent Streams",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3008,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fp1",
+              "name": "llmConfidence",
+              "type": "number",
+              "value": "={{ $json.deterministicConfidence }}"
+            },
+            {
+              "id": "fp2",
+              "name": "subIntent",
+              "type": "string",
+              "value": "={{ $json.topIntent.toLowerCase() + \"_general\" }}"
+            },
+            {
+              "id": "fp3",
+              "name": "tone",
+              "type": "string",
+              "value": "={{ $json.sentiment }}"
+            },
+            {
+              "id": "fp4",
+              "name": "autoResolvable",
+              "type": "boolean",
+              "value": "={{ $json.topIntent === \"AUTH\" || $json.topIntent === \"FEATURE\" }}"
+            },
+            {
+              "id": "fp5",
+              "name": "kbQuery",
+              "type": "string",
+              "value": "={{ $json.topIntent === \"AUTH\" ? \"account access login troubleshooting\" : $json.topIntent === \"BILLING\" ? \"billing charges refund process\" : $json.topIntent === \"FEATURE\" ? \"product documentation how to guide\" : \"\" }}"
+            },
+            {
+              "id": "fp6",
+              "name": "llmReasoning",
+              "type": "string",
+              "value": "={{ \"Deterministic fast path: \" + $json.topIntent + \" intent with \" + ($json.deterministicConfidence * 100).toFixed(0) + \"% confidence\" }}"
+            },
+            {
+              "id": "fp7",
+              "name": "decisionPath",
+              "type": "string",
+              "value": "deterministic"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "b82e4d6e-a772-4424-b6ee-6f48afcc7c31",
+      "name": "Fast-Path Intent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2544,
+        560
+      ],
+      "notes": "Deterministic short circuit. Same output contract as LLM classifier."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "k1",
+              "leftValue": "={{ $json.autoResolvable }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "35e75beb-5d30-409e-84f7-78af2fc34363",
+      "name": "KB Lookup Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3232,
+        384
+      ],
+      "notes": "Only queries KB when intent is auto-resolvable and a query string exists."
+    },
+    {
+      "parameters": {
+        "url": "=https://api.northstar-support.mock/v1/knowledge-base/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.kbQuery }}"
+            },
+            {
+              "name": "intent",
+              "value": "={{ $json.topIntent }}"
+            },
+            {
+              "name": "limit",
+              "value": "3"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "id": "852274e3-e2de-41dd-b89b-e39eca116d9a",
+      "name": "Knowledge Base Lookup",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3440,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "continueRegularOutput",
+      "notes": "Searches internal KB for matching articles. Confidence >= 0.85 enables auto-reply."
+    },
+    {
+      "parameters": {
+        "jsCode": "var prior = $(\"Merge Intent Streams\").first().json;\nvar kb = $input.first().json;\nvar articles = Array.isArray(kb.articles) ? kb.articles : [];\nvar topArticle = articles[0] || null;\nvar kbResolved = topArticle !== null && Number(topArticle.confidence || 0) >= 0.85;\nreturn [{ json: Object.assign({}, prior, {\n  kbArticles: articles, kbTopArticle: topArticle,\n  kbResolved: kbResolved, kbConfidence: topArticle ? Number(topArticle.confidence || 0) : 0\n}) }];"
+      },
+      "id": "dc6e5b7d-2e97-4cb9-ab4f-6cbd71bf1e17",
+      "name": "Shape KB Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3664,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "var item = $input.first().json;\nvar tier = String(item.accountTier || \"standard\").toLowerCase();\nvar urgency = String(item.urgency || \"normal\").toLowerCase();\nvar distress = Number(item.distressScore || 0);\nvar BASE_FIRST = { enterprise: 15, pro: 60, standard: 240, free: 1440 };\nvar BASE_RES = { enterprise: 120, pro: 480, standard: 1440, free: 4320 };\nvar baseFirst = BASE_FIRST[tier] || 240;\nvar baseRes = BASE_RES[tier] || 1440;\nvar urgMult = urgency === \"critical\" ? 0.25 : urgency === \"high\" ? 0.5 : 1;\nvar distMult = distress > 0.65 ? 0.5 : 1;\nvar mult = Math.min(urgMult, distMult);\nvar frMin = Math.max(5, Math.round(baseFirst * mult));\nvar resMin = Math.max(30, Math.round(baseRes * mult));\nvar now = Date.now();\nreturn [{ json: Object.assign({}, item, {\n  slaTier: tier, firstResponseMinutes: frMin, resolutionMinutes: resMin,\n  firstResponseDueAt: new Date(now + frMin * 60000).toISOString(),\n  resolutionDueAt: new Date(now + resMin * 60000).toISOString()\n}) }];"
+      },
+      "id": "e0733883-27db-4482-949d-435edaee5189",
+      "name": "Compute SLA Targets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3888,
+        384
+      ],
+      "notes": "SLA clocks by account tier and urgency. High distress shrinks the response window by 50%."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sk1",
+              "name": "kbResolved",
+              "type": "boolean",
+              "value": "={{ false }}"
+            },
+            {
+              "id": "sk2",
+              "name": "kbArticles",
+              "type": "object",
+              "value": "={{ [] }}"
+            },
+            {
+              "id": "sk3",
+              "name": "kbConfidence",
+              "type": "number",
+              "value": "={{ 0 }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "c2edd91f-358e-4f0d-9648-5a1de78e38fb",
+      "name": "Skip KB (Not Resolvable)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        3440,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "var item = $input.first().json;\nvar reasons = [];\nvar decision;\nif (item.isNonEnglish) { decision = \"ESCALATE_AGENT\"; reasons.push(\"non_english_message\"); }\nelse if (item.topIntent === \"COMPLAINT\") { decision = \"ESCALATE_AGENT\"; reasons.push(\"complaint_requires_human\"); }\nelse if (item.escalationFlag && Number(item.llmConfidence || 0) < 0.80) { decision = \"ESCALATE_AGENT\"; reasons.push(\"escalation_flag_low_confidence\"); }\nelse if (item.kbResolved && Number(item.kbConfidence || 0) >= 0.85 && !item.escalationFlag) { decision = \"AUTO_REPLY\"; }\nelse if (item.escalationFlag) { decision = \"CREATE_TICKET\"; reasons.push(\"escalation_flag\"); if (item.topIntent === \"BILLING\") reasons.push(\"billing_review_required\"); }\nelse if (!item.kbResolved) { decision = \"CREATE_TICKET\"; reasons.push(\"no_kb_article_found\"); }\nelse { decision = \"AUTO_REPLY\"; }\nreturn [{ json: Object.assign({}, item, { triageDecision: decision, triageReasons: reasons, decidedAt: new Date().toISOString() }) }];"
+      },
+      "id": "610b6340-a959-4b4e-bb72-24db43ed8903",
+      "name": "Triage Decision Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4112,
+        384
+      ],
+      "notes": "Final routing. COMPLAINT and non-English always escalate. KB-resolved without escalation flag = auto-reply."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/audit/triage-decisions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "idempotency-key",
+              "value": "={{ $json.idempotencyKey }}-audit"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messageId: $json.messageId, customerId: $json.customerId, channel: $json.channel, topIntent: $json.topIntent, triageDecision: $json.triageDecision, triageReasons: $json.triageReasons, decisionPath: $json.decisionPath, llmConfidence: $json.llmConfidence, sentiment: $json.sentiment, urgency: $json.urgency, escalationFlag: $json.escalationFlag, kbResolved: $json.kbResolved, slaTier: $json.slaTier, firstResponseDueAt: $json.firstResponseDueAt, execution_id: $execution.id, decidedAt: $json.decidedAt }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "3674ce6a-182d-40ca-aaa6-aa554679a08d",
+      "name": "Write Triage Audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4320,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "notes": "Append-only audit row written unconditionally. Every triage decision reconstructable from messageId."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "r1",
+                    "leftValue": "={{ $json.triageDecision }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "AUTO_REPLY"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Auto Reply"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "r2",
+                    "leftValue": "={{ $json.triageDecision }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "CREATE_TICKET"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Create Ticket"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "id": "r3",
+                    "leftValue": "={{ $json.triageDecision }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "ESCALATE_AGENT"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Escalate Agent"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Unknown"
+        }
+      },
+      "id": "c516dff5-fda0-4fec-a2ca-020e51cb2c36",
+      "name": "Route by Triage Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        4544,
+        384
+      ],
+      "notes": "Three explicit outputs plus quarantine fallback."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/messaging/reply",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "idempotency-key",
+              "value": "={{ $json.idempotencyKey }}-reply"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: $json.customerId, channel: $json.channel, message_id: $json.messageId, template: \"kb_auto_reply\", kb_article_id: $json.kbTopArticle.id, kb_article_title: $json.kbTopArticle.title, kb_article_body: $json.kbTopArticle.body, intent: $json.topIntent }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "61268c87-f3df-41f9-ba65-b72632781451",
+      "name": "Send Auto-Reply with KB Article",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4800,
+        144
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput",
+      "notes": "Sends KB article content as the reply. Idempotency key prevents duplicate replies."
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.northstar-support.mock/v1/mailbox/messages/{{ $(\"Route by Triage Decision\").item.json.messageId }}/status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: \"resolved\", resolution_method: \"kb_auto_reply\" }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "id": "e2b9a80b-9b61-4e15-8022-436918543998",
+      "name": "Mark Message Resolved",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5024,
+        144
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "4da2bc1a-2e8c-41b8-81df-6784812666d0",
+      "name": "Merge Triage Outcomes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        5264,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/helpdesk/tickets",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "idempotency-key",
+              "value": "={{ $json.idempotencyKey }}-ticket"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: $json.customerId, channel: $json.channel, subject: $json.subject, body: $json.bodyText, intent: $json.topIntent, priority: $json.urgency === \"high\" ? \"high\" : \"normal\", account_tier: $json.accountTier, first_response_due_at: $json.firstResponseDueAt, resolution_due_at: $json.resolutionDueAt, escalation_flag: $json.escalationFlag, triage_reasons: $json.triageReasons, tags: [\"auto-triaged\", $json.topIntent.toLowerCase(), $json.decisionPath] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "d4c08592-578d-4abd-b954-92465ce1517c",
+      "name": "Create Helpdesk Ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4800,
+        384
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput",
+      "notes": "Idempotency key prevents double ticket creation on replay."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/chatops/channels/support-queue/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"New \" + $(\"Route by Triage Decision\").item.json.urgency + \" ticket: \" + $json.ticket_id + \" | \" + $(\"Route by Triage Decision\").item.json.topIntent + \" | \" + $(\"Route by Triage Decision\").item.json.accountTier.toUpperCase() + \" | SLA: \" + $(\"Route by Triage Decision\").item.json.firstResponseDueAt }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "id": "f15aa993-97b4-4a00-a3e9-049761ebadc1",
+      "name": "Notify Agent: New Ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5024,
+        384
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/helpdesk/tickets",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "idempotency-key",
+              "value": "={{ $json.idempotencyKey }}-escalate"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: $json.customerId, channel: $json.channel, subject: $json.subject, body: $json.bodyText, intent: $json.topIntent, priority: \"urgent\", account_tier: $json.accountTier, first_response_due_at: $json.firstResponseDueAt, triage_reasons: $json.triageReasons, queue: \"senior_agents\", churn_risk: $json.churnRisk, tags: [\"escalated\", $json.topIntent.toLowerCase(), \"requires_human\"] }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "5d3f84f1-3d93-4455-a6b0-1a04e37fa401",
+      "name": "Create Escalated Ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4800,
+        624
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput",
+      "notes": "Urgent priority, routed directly to senior agent queue."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/chatops/channels/escalations/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"@here ESCALATION: \" + $json.ticket_id + \" | \" + $(\"Route by Triage Decision\").item.json.topIntent + \" | \" + $(\"Route by Triage Decision\").item.json.accountTier.toUpperCase() + \" | Reasons: \" + $(\"Route by Triage Decision\").item.json.triageReasons.join(\", \"), churn_risk: $(\"Route by Triage Decision\").item.json.churnRisk }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 6000
+        }
+      },
+      "id": "7a7a50c8-096a-4dcb-a018-bad887570b75",
+      "name": "Alert Senior Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5024,
+        624
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/quarantine/triage-exceptions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message_id: $json.messageId, triage_decision: $json.triageDecision, reason: \"unknown_decision_state\" }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "id": "62337629-a8e7-4c90-a079-6baece127ae8",
+      "name": "Quarantine Unknown Decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        4800,
+        864
+      ],
+      "onError": "continueRegularOutput",
+      "notes": "Mandatory catch-all. Unknown triage states quarantined and measured, never dropped."
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://api.northstar-support.mock/v1/idempotency/{{ $(\"Triage Decision Gate\").item.json.idempotencyKey }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "idempotency-key",
+              "value": "={{ $(\"Triage Decision Gate\").item.json.idempotencyKey }}-commit"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messageId: $(\"Triage Decision Gate\").item.json.messageId, decision: $(\"Triage Decision Gate\").item.json.triageDecision, decidedAt: $(\"Triage Decision Gate\").item.json.decidedAt, ttl_hours: 168 }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 8000
+        }
+      },
+      "id": "60467b48-7d51-4150-a97f-a941381b4d05",
+      "name": "Commit Idempotency Key",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5488,
+        384
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 1500,
+      "onError": "continueRegularOutput",
+      "notes": "Written after all side effects. Prevents replays re-processing a fully-settled message."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.northstar-support.mock/v1/observability/metrics",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message_id: $(\"Triage Decision Gate\").item.json.messageId, metrics: [ { name: \"support.triage.decision\", value: $(\"Triage Decision Gate\").item.json.triageDecision }, { name: \"support.triage.intent\", value: $(\"Triage Decision Gate\").item.json.topIntent }, { name: \"support.triage.kb_resolved\", value: $(\"Triage Decision Gate\").item.json.kbResolved ? 1 : 0 }, { name: \"support.triage.escalation_flag\", value: $(\"Triage Decision Gate\").item.json.escalationFlag ? 1 : 0 }, { name: \"support.sla.first_response_minutes\", value: $(\"Triage Decision Gate\").item.json.firstResponseMinutes, unit: \"minutes\" } ], emitted_at: $now.toISO() }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 6000
+        }
+      },
+      "id": "3bad2210-152d-4c1b-aa93-ed43c41a1519",
+      "name": "Emit Support Metrics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        5712,
+        384
+      ],
+      "onError": "continueRegularOutput",
+      "notes": "Per-message metrics for support dashboard. Track auto-reply rate, escalation rate, SLA compliance."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"accepted\", message_id: $(\"Triage Decision Gate\").item.json.messageId, decision: $(\"Triage Decision Gate\").item.json.triageDecision, intent: $(\"Triage Decision Gate\").item.json.topIntent, decision_path: $(\"Triage Decision Gate\").item.json.decisionPath, first_response_due_at: $(\"Triage Decision Gate\").item.json.firstResponseDueAt }) }}",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "10b4f437-a7b3-40d4-89f2-6de4fd55b603",
+      "name": "Respond 202 Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        5920,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "content": "# Multi-Channel Customer Support Triage + Auto-Resolution Engine\n\nPortfolio showcase by Brian Mahlatini. All endpoints are mocks under api.northstar-support.mock. No credentials bound.\n\nDesign themes: dual-mode intake (webhook + email poll), idempotency-first deduplication, parallel language/sentiment/customer enrichment, deterministic intent prescoring with LLM cost gate, KB-powered auto-resolution, SLA clocks by tier and urgency, confidence-gated triage routing, append-only audit.",
+        "height": 240,
+        "width": 980,
+        "color": 4
+      },
+      "id": "371d238e-22e2-46c8-a069-37da7712101f",
+      "name": "Sticky Note 98f42d09",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        112,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1 Dual-Mode Intake\nWebhook for real-time messages. 5-min email poll for mailbox messages. Both normalise to the same envelope. Idempotency check prevents double-processing from webhook retry or poll overlap.",
+        "height": 700,
+        "width": 1420,
+        "color": 5
+      },
+      "id": "c8250c11-d675-49d7-8559-733951e6b3b9",
+      "name": "Sticky Note 0b69eb17",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -48,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2 Parallel Signal Enrichment\nLanguage detection, sentiment + urgency scoring, and customer context (tier, churn risk, open tickets) all fan out simultaneously. Non-English messages are flagged for human review without touching the LLM.",
+        "height": 640,
+        "width": 760,
+        "color": 3
+      },
+      "id": "dabdb5ce-ff2c-44d7-9384-666d8b77bc0c",
+      "name": "Sticky Note 455788b0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3 Intent Prescorer + LLM Cost Gate\nDeterministic lexicon classification before inference. Clear AUTH, BILLING, OUTAGE signals skip the model entirely. Ambiguous messages invoke the intent classifier with a strict JSON contract.",
+        "height": 560,
+        "width": 1220,
+        "color": 6
+      },
+      "id": "7f7cee5d-7e3d-4999-b783-4bb060063bdc",
+      "name": "Sticky Note 53d18177",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2032,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4 KB Lookup + SLA + Triage Decision\nKB lookup only for auto-resolvable intents. SLA clocks from tier and urgency, shrunk by distress score. COMPLAINT and non-English always escalate. Audit row written unconditionally.",
+        "height": 560,
+        "width": 1400,
+        "color": 7
+      },
+      "id": "b7fb4ea5-2eac-4f44-aaec-004653bf204a",
+      "name": "Sticky Note dd91f97c",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3184,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5 Routing + Settlement\nThree explicit outputs plus quarantine fallback. Auto-reply sends KB article and marks message resolved. Idempotent ticket creation. Per-message support metrics emitted.",
+        "height": 920,
+        "width": 1680
+      },
+      "id": "2e10cf2d-a812-49c0-8c60-d98eb784b4af",
+      "name": "Sticky Note 33003752",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4496,
+        96
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Support Intake Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalise Message Envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise Message Envelope": {
+      "main": [
+        [
+          {
+            "node": "Check Message Idempotency",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Poll Schedule": {
+      "main": [
+        [
+          {
+            "node": "Fetch Unprocessed Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Unprocessed Emails": {
+      "main": [
+        [
+          {
+            "node": "Email Batch Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Email Message": {
+      "main": [
+        [
+          {
+            "node": "Email Batch Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Batch Loop": {
+      "main": [
+        [
+          {
+            "node": "Normalise Message Envelope",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shape Email Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Message Idempotency": {
+      "main": [
+        [
+          {
+            "node": "Already Processed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already Processed?": {
+      "main": [
+        [
+          {
+            "node": "Respond Duplicate ACK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Detect Language",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Score Sentiment",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Enrich: Customer Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Language": {
+      "main": [
+        [
+          {
+            "node": "Shape Language",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Language": {
+      "main": [
+        [
+          {
+            "node": "Merge Signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Signals": {
+      "main": [
+        [
+          {
+            "node": "Intent Prescorer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Sentiment": {
+      "main": [
+        [
+          {
+            "node": "Shape Sentiment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Sentiment": {
+      "main": [
+        [
+          {
+            "node": "Merge Signals",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Enrich: Customer Context": {
+      "main": [
+        [
+          {
+            "node": "Shape Customer Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Customer Context": {
+      "main": [
+        [
+          {
+            "node": "Merge Signals",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Intent Prescorer": {
+      "main": [
+        [
+          {
+            "node": "Needs LLM Classification?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs LLM Classification?": {
+      "main": [
+        [
+          {
+            "node": "LLM: Intent + Tone Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fast-Path Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM: Intent + Tone Classifier": {
+      "main": [
+        [
+          {
+            "node": "Shape LLM Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape LLM Intent": {
+      "main": [
+        [
+          {
+            "node": "Merge Intent Streams",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Intent Streams": {
+      "main": [
+        [
+          {
+            "node": "KB Lookup Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fast-Path Intent": {
+      "main": [
+        [
+          {
+            "node": "Merge Intent Streams",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "KB Lookup Needed?": {
+      "main": [
+        [
+          {
+            "node": "Knowledge Base Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip KB (Not Resolvable)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Knowledge Base Lookup": {
+      "main": [
+        [
+          {
+            "node": "Shape KB Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape KB Result": {
+      "main": [
+        [
+          {
+            "node": "Compute SLA Targets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute SLA Targets": {
+      "main": [
+        [
+          {
+            "node": "Triage Decision Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip KB (Not Resolvable)": {
+      "main": [
+        [
+          {
+            "node": "Compute SLA Targets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Triage Decision Gate": {
+      "main": [
+        [
+          {
+            "node": "Write Triage Audit",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Route by Triage Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Triage Decision": {
+      "main": [
+        [
+          {
+            "node": "Send Auto-Reply with KB Article",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Helpdesk Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Escalated Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Quarantine Unknown Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Auto-Reply with KB Article": {
+      "main": [
+        [
+          {
+            "node": "Mark Message Resolved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Message Resolved": {
+      "main": [
+        [
+          {
+            "node": "Merge Triage Outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Triage Outcomes": {
+      "main": [
+        [
+          {
+            "node": "Commit Idempotency Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Helpdesk Ticket": {
+      "main": [
+        [
+          {
+            "node": "Notify Agent: New Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Agent: New Ticket": {
+      "main": [
+        [
+          {
+            "node": "Merge Triage Outcomes",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Create Escalated Ticket": {
+      "main": [
+        [
+          {
+            "node": "Alert Senior Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Senior Agent": {
+      "main": [
+        [
+          {
+            "node": "Merge Triage Outcomes",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Quarantine Unknown Decision": {
+      "main": [
+        [
+          {
+            "node": "Merge Triage Outcomes",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Commit Idempotency Key": {
+      "main": [
+        [
+          {
+            "node": "Emit Support Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emit Support Metrics": {
+      "main": [
+        [
+          {
+            "node": "Respond 202 Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "8e5ddd87-bb33-4b48-9d7b-4bc140406044",
   "meta": {
-    "name": "Multi-Channel Customer Support Triage + Auto-Resolution Engine",
-    "author": "Brian Mahlatini",
-    "n8n_workflow_id": "OcLc9xImCllyPOTM",
-    "note": "All endpoints are mocks under api.northstar-support.mock. No credentials bound."
-  }
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "instanceId": "1765010831467f2ee4f1fbe84b5cf41a3bc9f850a4397ceccfb7e5fda266b3bd"
+  },
+  "nodeGroups": [],
+  "id": "OcLc9xImCllyPOTM",
+  "tags": []
 }
