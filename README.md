@@ -1,5 +1,7 @@
 # Multi-Channel Customer Support Triage + Auto-Resolution Engine
 
+> **📌 Portfolio version:** this project is a portfolio version of the kind of system I build for companies. Client data is confidential and can't be shared publicly, so it is built on non-confidential data that mirrors a real business scenario — the data used is described in this README.
+
 A dual-mode n8n support pipeline that ingests messages from a real-time webhook and a scheduled email poll, detects language and sentiment in parallel, classifies intent deterministically before invoking an LLM, searches the knowledge base for known-issue auto-resolution, computes SLA clocks by account tier and urgency, and routes every message to a confidence-gated triage decision — with idempotent ticket creation, append-only audit, and per-message support metrics.
 
 Demo build. All endpoints are mocks under `api.northstar-support.mock`. No credentials are bound — import and run end to end without touching a live system.
